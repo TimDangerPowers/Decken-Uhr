@@ -1,0 +1,61 @@
+name: Firmware bauen
+
+# Baut die Firmware fuer die Decken-Uhr (ESP32 Dev Module), sobald sich der Sketch aendert,
+# und legt firmware/decken_uhr.bin + firmware/version.txt ins Repo. Die Uhr holt sich die Datei selbst.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "firmware/decken_uhr/**"
+      - ".github/workflows/firmware.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: firmware
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: arduino-cli
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: ESP32-Core und Bibliotheken
+        run: |
+          arduino-cli config init --overwrite
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.12
+          arduino-cli lib install "Adafruit ST7735 and ST7789 Library" "Adafruit GFX Library" "RevEng PAJ7620"
+
+      - name: Pruefen, dass keine Zugangsdaten im Sketch stehen
+        run: |
+          grep -q 'WLAN_NAME     = ""' firmware/decken_uhr/decken_uhr.ino
+          grep -q 'WLAN_PASSWORT = ""' firmware/decken_uhr/decken_uhr.ino
+
+      - name: Kompilieren
+        run: |
+          arduino-cli compile --fqbn esp32:esp32:esp32 --output-dir build firmware/decken_uhr
+          ls -l build
+
+      - name: Firmware ins Repo
+        run: |
+          VER=$(sed -n 's/.*FIRMWARE_VERSION = "\([0-9.]*\)".*/\1/p' firmware/decken_uhr/decken_uhr.ino | head -1)
+          echo "Version $VER"
+          test -n "$VER"
+          cp build/decken_uhr.ino.bin firmware/decken_uhr.bin
+          printf '%s\n' "$VER" > firmware/version.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add firmware/decken_uhr.bin firmware/version.txt
+          if git diff --cached --quiet; then echo "nichts geaendert"; exit 0; fi
+          git commit -m "Firmware $VER gebaut (automatisch)"
+          git push origin HEAD:main
