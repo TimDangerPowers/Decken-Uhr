@@ -225,11 +225,11 @@ def _sensor_lage(w):
 
 def sensorblock():
     x0 = -S_LOCH_U - 4.0                       # Stiftende der Platine liegt bei x = -S_LOCH_U
-    blk = cq.Workplane().box(S_L + 10, 16, 20, centered=(False, False, True)).translate((x0 - 3, -16, 0))
+    blk = cq.Workplane().box(S_L + 20, 16, 20, centered=(False, False, True)).translate((x0 - 3, -16, 0))
     blk = _sensor_lage(blk)
     # Stuetze bis zum Boden (kein Ueberhang)
     unten = S_ZC - 10 * math.cos(math.radians(S_NEIG)) + 0.5
-    st = cq.Workplane().box(S_L + 10, 13, unten - BODEN + 0.1, centered=(False, False, False)).translate((x0 - 3, -BY/2 + 1, BODEN - 0.05))
+    st = cq.Workplane().box(S_L + 20, 13, unten - BODEN + 0.1, centered=(False, False, False)).translate((x0 - 3, -BY/2 + 1, BODEN - 0.05))
     # nichts darf vorn aus der Wand ragen
     return blk.union(st).intersect(cq.Workplane().box(BX - 1, BY - 0.02, 200).translate((0, 0, 100)))
 
