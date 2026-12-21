@@ -240,6 +240,8 @@ def sensorschnitt():
     frei = cq.Workplane().box(S_L + 2, 1.5, S_B + 1, centered=(False, False, True)).translate((x0 - 1, -1.5, 0))
     for sv in (-1, 1):
         frei = frei.cut(cq.Workplane("XZ").circle(2.5).extrude(2).translate((0, 0.2, sv * S_LOCH_V)))
+    # tiefere Tasche fuer die kurzen Stiftenden + Loetstellen vorn an der Stiftreihe
+    frei = frei.union(cq.Workplane().box(7, 4, S_B + 1, centered=(False, False, True)).translate((x0 - 1, -4, 0)))
     # Schraubloecher M3 (Kernloch 2,6), 9,5 tief
     loch = None
     for sv in (-1, 1):
