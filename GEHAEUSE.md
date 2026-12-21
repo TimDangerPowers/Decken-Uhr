@@ -18,17 +18,17 @@ Die Kontermutter hält die Schärfe fest.
 | linsen-haltering.stl | flach |
 | esp32-klemmbuegel.stl | **2×** drucken, flach |
 
-## Schrauben
-- Optikplatte auf Box: 4 × M3 × 12 (selbstschneidend in die Dome)
-- Haltering auf Linsenhalter: 3 × M3 × 8
-- ESP32-Klemmbügel: 4 × M3 × 10
-- Buzzer: 2 × M3 × 8 mit großer Scheibe (DIN 9021, Ø 9) als Klemme an der Platinenkante
+## Schrauben (alles M3 × 10)
+- Optikplatte auf Box: 4 Stück
+- Haltering auf Linsenhalter: 3 Stück
+- ESP32-Klemmbügel: 4 Stück
+- Gestensensor: 2 Stück in den schrägen Träger hinter dem Frontfenster
 - Display: Messing-Abstandshalter abschrauben. Das Display von oben mit den 4 kleinen M2-Schrauben, die vorn am Display waren, direkt in die 4 Kunststoffsäulen schrauben (die schneiden sich ihr Gewinde selbst). Ein Tropfen Heißkleber zusätzlich ist ok.
-- Gestensensor: 2 × M2.5 × 8 in den schrägen Träger hinter dem Frontfenster
+- Buzzer: keine Schraube, er liegt im Rahmen und bekommt einen Tropfen Heißkleber.
 
 ## Zusammenbau
 1. ESP32 **umgedreht** (Stiftleisten nach oben) auf die 4 Stifte legen, USB zeigt zum Loch hinten. Mit den 2 Klemmbügeln festschrauben.
-2. Buzzer in den flachen Rahmen links legen, 2 Schrauben mit Scheiben klemmen ihn. Schalllöcher sind in der linken Seitenwand.
+2. Buzzer in den Rahmen links legen (Kabelseite zur Öffnung), Tropfen Heißkleber. Schalllöcher sind in der linken Seitenwand.
 3. Gestensensor hinter das Fenster vorn auf den schrägen Träger (10° nach oben).
 4. Kabel hinten ins Display stecken und durch die Kabelöffnung führen, dann das Display von oben auf die 4 Säulen schrauben (Stecker zeigt zur Kabelöffnung).
 5. Platte auf die Box, 4 Schrauben.

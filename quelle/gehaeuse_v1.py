@@ -196,15 +196,11 @@ def box():
     b = b.cut(cq.Workplane().box(14, 10, 10).translate((ex, BY/2 - WAND/2, BODEN + PF_H - 2)))
     # ---- Buzzer (Grove 20x20) links hinten, Schalloecher seitlich ----
     bx0, by0 = -BX/2 + WAND + 15.5, 25.0
-    # flacher Rahmen (Platine 1,6 dick liegt darin), daneben 2 Laschen gleicher Hoehe:
-    # je M3x8 mit grosser Scheibe (DIN 9021, D9) klemmt die Platinenkante
-    TASCHE_H = 1.8
-    tasche = cq.Workplane().rect(26, 26).rect(20.8, 20.8).extrude(TASCHE_H).translate((bx0, by0, BODEN))
+    # Rahmen 4 mm hoch: Platine liegt darin, mit einem Tropfen Heisskleber fixiert
+    # (Laschen mit Schraube ging nicht: M3x10 waere unten durch den Boden gekommen)
+    tasche = cq.Workplane().rect(26, 26).rect(20.8, 20.8).extrude(4.0).translate((bx0, by0, BODEN))
+    tasche = tasche.cut(cq.Workplane().box(8, 30, 5).translate((bx0, by0 + 13, BODEN + 2.5)))   # Kabelseite offen
     b = b.union(tasche)
-    for dx in (-13.5, 13.5):
-        lasche = cq.Workplane().box(6, 10, TASCHE_H).translate((bx0 + dx, by0, BODEN + TASCHE_H/2))
-        b = b.union(lasche)
-        b = b.cut(cq.Workplane().circle(1.3).extrude(5).translate((bx0 + dx, by0, 0.8)))
     for i in range(3):
         for j in range(3):
             b = b.cut(cq.Workplane("YZ").circle(1.4).extrude(6).translate((-BX/2 - 1, by0 - 6 + i*6, BODEN + 8 + j*6)))
