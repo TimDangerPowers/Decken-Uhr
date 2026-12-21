@@ -73,7 +73,8 @@ DOM_POS = [(sx * (BX/2 - WAND - 3.5), sy * (BY/2 - WAND - 3.5)) for sx in (-1, 1
 # Display (Waveshare 1,3")
 D_W, D_D, D_LX, D_LY = 45.0, 31.0, 40.0, 26.0
 D_SCREEN_OFF = 1.9              # Bildmitte liegt 1,9 mm vom Platinenmitte weg (weg vom Stecker)
-D_HOEHE = 8.0                   # Displayoberflaeche ueber Plattenoberseite (Teststand: ca. 8)
+SAEULE_H = 6.0                  # Kunststoffsaeulen fuer das Display (statt Messinghalter)
+D_HOEHE = SAEULE_H + 3.5        # Displayoberflaeche ueber Plattenoberseite (Platine + Glas ca. 3,5)
 
 
 def linsenhalter():
@@ -138,17 +139,15 @@ def optikplatte():
     p = p.union(turm)
     # unteres Turmende innen: Kegel statt Kante (Lichtfalle + druckbar)
     # Display: Bildmitte auf Turmachse, Stecker links (-X)
+    # Ohne Messing-Abstandshalter: 4 Kunststoffsaeulen, das Display wird von OBEN mit den
+    # kleinen M2-Schrauben vom Display direkt in die Saeulen geschraubt (Loch 1,6 = M2 schneidet
+    # sich selbst ein). 6 mm hoch: darunter ist Platz fuer den Stecker hinten am Display.
     px = D_SCREEN_OFF * -1
     for sx in (-1, 1):
         for sy in (-1, 1):
             x, y = px + sx * D_LX/2, sy * D_LY/2
-            p = p.cut(cq.Workplane().circle(1.5).extrude(PLATTE_T + 2).translate((x, y, -1)))
-            p = p.cut(cq.Workplane().circle(2.8).extrude(2.6 + 1).translate((x, y, -1)))
-    # Display-Rahmen (zentriert)
-    rw, rd = D_W + 1.6 + 4, D_D + 1.6 + 4
-    rahmen = (cq.Workplane().rect(rw, rd).rect(D_W + 1.6, D_D + 1.6).extrude(2).translate((px, 0, PLATTE_T)))
-    rahmen = rahmen.cut(cq.Workplane().box(6, 20, 5).translate((px - rw/2, 0, PLATTE_T + 1)))
-    p = p.union(rahmen)
+            p = p.union(cq.Workplane().circle(2.75).extrude(SAEULE_H).translate((x, y, PLATTE_T - 0.5)))
+            p = p.cut(cq.Workplane().circle(0.8).extrude(SAEULE_H).translate((x, y, PLATTE_T + 0.6)))
     # Kabeldurchfuehrung neben dem Stecker
     p = p.cut(cq.Workplane().box(9, 20, 20).translate((px - D_W/2 - 7.5, 0, 0)))
     # Schrauben zur Box (Lochpositionen in Plattenkoordinaten)
