@@ -204,21 +204,52 @@ def box():
     for i in range(3):
         for j in range(3):
             b = b.cut(cq.Workplane("YZ").circle(1.4).extrude(6).translate((-BX/2 - 1, by0 - 6 + i*6, BODEN + 8 + j*6)))
-    # ---- Gestensensor vorn, 10 Grad nach oben ----
-    sy0 = -BY/2 + WAND
-    sz0 = 20.0
-    regal = (cq.Workplane().box(28, 26, 3).translate((0, 13, 0))
-             .rotate((0, 0, 0), (1, 0, 0), 90 - 10).translate((0, sy0 + 3.5, BODEN + sz0)))
-    # einfacher: schraege Traegerplatte direkt hinter dem Fenster + Stuetze bis zum Boden
-    traeger = cq.Workplane().box(30, 3, 26).rotate((0, 0, 0), (1, 0, 0), -10).translate((0, sy0 + 8, BODEN + sz0))
-    stuetze = cq.Workplane().box(30, 8, sz0 - 10).translate((0, sy0 + 10, BODEN + (sz0 - 10)/2))
-    b = b.union(stuetze).union(traeger)
-    for sx in (-1, 1):
-        b = b.cut(cq.Workplane("XZ").circle(1.3).extrude(-20).rotate((0, 0, 0), (1, 0, 0), -10)
-                  .translate((sx * 10, sy0 + 2, BODEN + sz0 - 6)))
-    fenster = cq.Workplane("XZ").rect(14, 10).extrude(-12).rotate((0, 0, 0), (1, 0, 0), -10).translate((0, -BY/2 - 2, BODEN + sz0 + 2))
-    b = b.cut(fenster)
+    # ---- Gestensensor GY-PAJ7620 vorn, 10 Grad nach oben ----
+    # Platine 20 x 15 (Tim 21.12.: 15 breit, Lochabstand ca. 9). Stifte an einem kurzen Ende,
+    # am anderen Ende 2 Loecher mit dem Sensorchip dazwischen.
+    # Die Platine liegt von innen an einem dicken Block hinter der Vorderwand und wird von
+    # hinten mit 2 x M3x10 durch ihre Loecher in den Block geschraubt. Sensor schaut durchs Fenster.
+    b = b.union(sensorblock())
+    b = b.cut(sensorschnitt())
     return b
+
+
+S_ZC, S_YC, S_NEIG = BODEN + 20.0, -52.5, 10.0   # Sensormitte, Anlageflaeche, Neigung
+S_L, S_B, S_LOCH_U, S_LOCH_V = 20.0, 15.0, 16.5, 4.5   # Platine; Loecher 16,5 vom Stiftende, +-4,5
+
+
+def _sensor_lage(w):
+    """lokale Koordinaten: Anlageflaeche y=0, Platine dahinter (+y), Sensor bei x=0,z=0."""
+    return w.rotate((0, 0, 0), (1, 0, 0), -S_NEIG).translate((0, S_YC, S_ZC))
+
+
+def sensorblock():
+    x0 = -S_LOCH_U - 4.0                       # Stiftende der Platine liegt bei x = -S_LOCH_U
+    blk = cq.Workplane().box(S_L + 10, 16, 20, centered=(False, False, True)).translate((x0 - 3, -16, 0))
+    blk = _sensor_lage(blk)
+    # Stuetze bis zum Boden (kein Ueberhang)
+    unten = S_ZC - 10 * math.cos(math.radians(S_NEIG)) + 0.5
+    st = cq.Workplane().box(S_L + 10, 13, unten - BODEN + 0.1, centered=(False, False, False)).translate((x0 - 3, -BY/2 + 1, BODEN - 0.05))
+    # nichts darf vorn aus der Wand ragen
+    return blk.union(st).intersect(cq.Workplane().box(BX - 1, BY - 0.02, 200).translate((0, 0, 100)))
+
+
+def sensorschnitt():
+    x0 = -S_LOCH_U
+    # flache Aussparung 1,5 mm (Loetstellen, Bauteile), nur Polster um die Loecher bleiben
+    frei = cq.Workplane().box(S_L + 2, 1.5, S_B + 1, centered=(False, False, True)).translate((x0 - 1, -1.5, 0))
+    for sv in (-1, 1):
+        frei = frei.cut(cq.Workplane("XZ").circle(2.5).extrude(2).translate((0, 0.2, sv * S_LOCH_V)))
+    # Schraubloecher M3 (Kernloch 2,6), 9,5 tief
+    loch = None
+    for sv in (-1, 1):
+        c = cq.Workplane("XZ").circle(1.3).extrude(9.5).translate((0, 0.1, sv * S_LOCH_V))
+        loch = c if loch is None else loch.union(c)
+    # Fenster, waagerecht weit aufgehend (Sichtfeld), senkrecht zwischen den Loechern
+    w0 = cq.Wire.makePolygon([cq.Vector(x, -1.4, z) for x, z in ((-3.5, -1.8), (3.5, -1.8), (3.5, 1.8), (-3.5, 1.8))], close=True)
+    w1 = cq.Wire.makePolygon([cq.Vector(x, -16.0, z) for x, z in ((-12, -3.9), (12, -3.9), (12, 3.9), (-12, 3.9))], close=True)
+    fenster = cq.Workplane().add(cq.Solid.makeLoft([w0, w1], True))
+    return _sensor_lage(frei.union(loch).union(fenster))
 
 
 TURM_NUT_Z0 = PLATTE_T + TURM_GEW_Z0          # Nutmitte beginnt hier (Platten-Koordinaten)
