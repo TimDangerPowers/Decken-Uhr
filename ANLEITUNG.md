@@ -71,7 +71,10 @@ Auswahl: Katze, Hund, Hase, Eule, T-Rex, „Jeden Tag ein anderes“ (wechselt m
 - **Tagsüber:** Es ist wach, blinzelt und bewegt sich ab und zu.
 - Die Zeiten (werktags und am Wochenende) stellst du auf der Webseite ein.  Die Schlafenszeit muss vor Mitternacht liegen.
 
-## Messen, sobald die Teile da sind (für das Gehäuse)
+## Gehäuse
+Druck und Zusammenbau: siehe [GEHAEUSE.md](GEHAEUSE.md).
+
+## Messen (erledigt, nur zur Info)
 1. **Schärfe-Abstand (mit Teststand):** Firmware aufspielen, Display von unten in die Grundplatte schrauben, Schutzfolie ab. Linse in den Ring der Ablage legen, Licht aus. Ablage in den Nuten umstecken (feiner mit den Distanzringen unter der Linse), bis die Uhrzeit an der Decke scharf ist. Dann den Abstand von der Displayoberfläche bis zur Mitte der Linse messen.
 2. **Linse:** Durchmesser 70 mm ist schon gemessen. Noch fehlt die Dicke ganz am Rand und in der Mitte.
 3. **ESP32:** Länge und Breite der Platine messen und ein Foto von oben machen.
