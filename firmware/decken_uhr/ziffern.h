@@ -100,7 +100,24 @@ inline void analogUhr(Maler& m, float cx, float cy, float R, int hh, int mm, int
   pol(fh, R * 0.5f, x1, y1); strich(m, cx, cy, x1, y1, rh, c);
   pol(fm, design == A_ZIFFERN ? R * 0.62f : R * 0.8f, x1, y1); strich(m, cx, cy, x1, y1, rm, c);
   m.scheibe(cx, cy, rh * 1.4f, c);
-  if (weckerPunkt) m.scheibe(cx + R * 0.95f, cy - R * 0.95f, fmaxf(2.0f, R / 30), c);
+  (void)weckerPunkt;   // Weckersymbol zeichnet jetzt der Aufrufer in der Ecke
+}
+
+// kleiner Wecker (Symbol): Mittelpunkt cx/cy, Radius s des Zifferblatts
+inline void weckerSymbol(Maler& m, float cx, float cy, float s, uint16_t c) {
+  float t = fmaxf(1.2f, s * 0.16f);                       // Strichstaerke
+  // Fuesse
+  strich(m, cx - s * 0.55f, cy + s * 0.75f, cx - s * 0.85f, cy + s * 1.15f, t, c);
+  strich(m, cx + s * 0.55f, cy + s * 0.75f, cx + s * 0.85f, cy + s * 1.15f, t, c);
+  // Glocken oben links/rechts
+  m.scheibe(cx - s * 0.78f, cy - s * 0.82f, s * 0.38f, c);
+  m.scheibe(cx + s * 0.78f, cy - s * 0.82f, s * 0.38f, c);
+  // Gehaeuse: Ring
+  m.scheibe(cx, cy, s, c);
+  m.scheibe(cx, cy, s - 2 * t, 0x0000);
+  // Zeiger (10 nach 2 sieht freundlich aus)
+  strich(m, cx, cy, cx, cy - s * 0.55f, t * 0.6f, c);
+  strich(m, cx, cy, cx + s * 0.42f, cy + s * 0.12f, t * 0.6f, c);
 }
 
 } // namespace ziff

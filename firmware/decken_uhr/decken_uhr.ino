@@ -38,7 +38,7 @@ const char* WLAN_NAME     = "";
 const char* WLAN_PASSWORT = "";
 // --------------------------------------------------------------------------------
 
-const char* FIRMWARE_VERSION = "1.0";   // bei jeder neuen Version hochzaehlen
+const char* FIRMWARE_VERSION = "1.1";   // bei jeder neuen Version hochzaehlen
 const char* UPDATE_URL = "https://raw.githubusercontent.com/TimDangerPowers/Decken-Uhr/main/firmware/";
 String wlanName, wlanPass, githubToken, updateStatus = "noch nicht gesucht";
 
@@ -202,6 +202,9 @@ const int ZH_MIT[3]  = {40, 52, 64};     // mit Tier (Ziffern unten)
 const int AR_OHNE[3] = {70, 92, 114};    // Radius Analoguhr ohne Tier
 const int AR_MIT[3]  = {40, 48, 56};     // mit Tier (unten)
 
+// kleines Weckersymbol oben rechts = Wecker aktiv
+void weckerEcke() { ziff::weckerSymbol(maler, W - 24, 26, 12, zeichenFarbe); }
+
 // zeigt "AB:CD" (trenner ':') oder "AB.CD" (trenner '.'); fuehrendeNull=false laesst 0 bei A weg
 void vierZiffern(int a, int b, char trenner, bool fuehrendeNull, bool trennerAn, bool weckerPunkt) {
   int g = constrain(gr, 0, 2);
@@ -226,7 +229,7 @@ void vierZiffern(int a, int b, char trenner, bool fuehrendeNull, bool trennerAn,
   }
   x += mitte;     zf(x, b / 10);
   x += dw + gap;  zf(x, b % 10);
-  if (weckerPunkt) punkt(x + dw + gap, y, max(2, dh / 22));   // kleiner Punkt oben rechts = Wecker aktiv
+  if (weckerPunkt) weckerEcke();
 }
 
 void analogZeichnen(int hh, int mm, bool weckerPunkt) {
@@ -234,6 +237,7 @@ void analogZeichnen(int hh, int mm, bool weckerPunkt) {
   float R = katzeAn ? AR_MIT[g] : AR_OHNE[g];
   float cy = katzeAn ? H - R - 6 : H / 2;
   ziff::analogUhr(maler, W / 2, cy, R, hh, mm, stil - 3, zeichenFarbe, weckerPunkt);
+  if (weckerPunkt) weckerEcke();
 }
 
 // ---------- Katze: welcher Modus gerade? ----------

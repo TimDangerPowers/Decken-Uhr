@@ -1,4 +1,4 @@
-# Decken-Uhr – Steckplan und Aufspielen (Firmware v0.9)
+# Decken-Uhr – Steckplan und Aufspielen (Firmware v1.1)
 
 ## Steckplan
 
