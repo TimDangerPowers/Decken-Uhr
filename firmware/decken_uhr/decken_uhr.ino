@@ -38,7 +38,7 @@ const char* WLAN_NAME     = "";
 const char* WLAN_PASSWORT = "";
 // --------------------------------------------------------------------------------
 
-const char* FIRMWARE_VERSION = "0.9";   // bei jeder neuen Version hochzaehlen
+const char* FIRMWARE_VERSION = "1.0";   // bei jeder neuen Version hochzaehlen
 const char* UPDATE_URL = "https://raw.githubusercontent.com/TimDangerPowers/Decken-Uhr/main/firmware/";
 String wlanName, wlanPass, githubToken, updateStatus = "noch nicht gesucht";
 
@@ -77,7 +77,7 @@ String fHex[4] = { "#c02010", "#ff8c00", "#40ff60", "#ffffff" };
 uint16_t fPh[4];
 bool gestenAn = true;
 bool spiegeln   = true;
-bool drehen     = false;
+int  drehung    = 0;            // 0..3 = 0/90/180/270 Grad im Uhrzeigersinn
 int  boostHell  = 100;         // Helligkeit nach Winken
 struct Wecker { bool an; int hh; int mm; uint8_t tage; };   // tage: Bit0=So .. Bit6=Sa (wie tm_wday)
 Wecker wecker[2] = { {false, 6, 30, 0b0111110}, {false, 8, 0, 0b1000001} };
@@ -147,12 +147,12 @@ void ton(int freq, int laut) {
 // ---------- Zeichnen ----------
 void rechteck(int x, int y, int w, int h, int r) {
   if (spiegeln) x = W - x - w;
-  if (drehen)  { x = W - x - w; y = H - y - h; }
+  for (int i = 0; i < drehung; i++) { int nx = W - y - h; y = x; x = nx; int t = w; w = h; h = t; }   // 90 Grad
   bild->fillRoundRect(x, y - bandY, w, h, r, zeichenFarbe);
 }
 void punkt(int cx, int cy, int r) {
   if (spiegeln) cx = W - 1 - cx;
-  if (drehen)  { cx = W - 1 - cx; cy = H - 1 - cy; }
+  for (int i = 0; i < drehung; i++) { int nx = W - 1 - cy; cy = cx; cx = nx; }
   bild->fillCircle(cx, cy - bandY, r, zeichenFarbe);
 }
 
@@ -169,7 +169,7 @@ template <typename F> void bildZeigen(F malen) {
 struct BildMaler : Maler {
   void tx(float& x, float& y) {
     if (spiegeln) x = W - 1 - x;
-    if (drehen) { x = W - 1 - x; y = H - 1 - y; }
+    for (int i = 0; i < drehung; i++) { float nx = W - 1 - y; y = x; x = nx; }
     y -= bandY;
   }
   void scheibe(float x, float y, float r, uint16_t c) override {
@@ -291,7 +291,7 @@ void laden() {
   gr         = prefs.getInt("gr", 1);
   gestenAn   = prefs.getBool("gesten", true);
   spiegeln   = prefs.getBool("spiegeln", true);
-  drehen     = prefs.getBool("drehen", false);
+  drehung    = prefs.getInt("drehung", prefs.getBool("drehen", false) ? 2 : 0);
   boostHell  = prefs.getInt("boost", 100);
   weckerLautMax = prefs.getInt("laut", 60);
   tierWahl = prefs.getInt("tier", prefs.getBool("katze", true) ? T_KATZE : TIER_AUS);
@@ -313,7 +313,7 @@ void speichern() {
   for (int i = 0; i < 4; i++) prefs.putString(("f" + String(i)).c_str(), fHex[i]);
   prefs.putInt("stil", stil);           prefs.putInt("gr", gr);
   prefs.putBool("gesten", gestenAn);    prefs.putBool("spiegeln", spiegeln);
-  prefs.putBool("drehen", drehen);      prefs.putInt("boost", boostHell);
+  prefs.putInt("drehung", drehung);      prefs.putInt("boost", boostHell);
   prefs.putInt("laut", weckerLautMax);
   prefs.putInt("tier", tierWahl);
   prefs.putInt("schlafWT", schlafWT); prefs.putInt("schlafWE", schlafWE);
@@ -442,7 +442,8 @@ String seite() {
   s += "<label>Uhr-Design</label>" + auswahl("stil", stil, STILE, 6);
   s += "<label>Größe</label>" + auswahl("gr", gr, GROESSEN, 3);
   s += String("<label><input type=checkbox name=spiegeln") + (spiegeln ? " checked" : "") + "> gespiegelt (für die Decke)</label>";
-  s += String("<label><input type=checkbox name=drehen") + (drehen ? " checked" : "") + "> um 180° drehen</label>";
+  static const char* const DREH[] = {"nicht drehen", "90° drehen", "180° drehen", "270° drehen"};
+  s += "<label>Drehung</label>" + auswahl("drehung", drehung, DREH, 4);
   s += String("<label><input type=checkbox name=gesten") + (gestenAn ? " checked" : "") + "> Gestensensor an</label>";
   static const char* const PHASE[] = {"Schlafenszeit", "30 Minuten vor dem Aufstehen", "Aufstehzeit (1 Stunde)", "Tagsüber"};
   s += "<h2>Farben</h2>";
@@ -508,7 +509,7 @@ void webEinrichten() {
     gr   = constrain(server.arg("gr").toInt(), 0, 2);
     gestenAn = server.hasArg("gesten");
     spiegeln = server.hasArg("spiegeln");
-    drehen   = server.hasArg("drehen");
+    drehung  = constrain(server.arg("drehung").toInt(), 0, 3);
     weckerLautMax = constrain(server.arg("laut").toInt(), 10, 100);
     tierWahl = constrain(server.arg("tier").toInt(), 0, 6);
     auto zeit = [](const String& z, int alt) { return z.length() >= 5 ? z.substring(0, 2).toInt() * 60 + z.substring(3, 5).toInt() : alt; };
