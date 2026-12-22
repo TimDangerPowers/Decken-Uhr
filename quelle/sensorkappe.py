@@ -1,25 +1,28 @@
-"""Sensorkappe fuer die gedruckte Box v1: der Gestensensor sitzt AUSSEN vor der Vorderwand
-(frei sichtbar, 10 Grad nach oben), die Kabel laufen durch das vorhandene Sensorfenster.
-Kappe wird auf die Vorderwand geklebt. Sensor mit 2x M3x10 von vorn in die Pfosten (oder Kleber)."""
+"""Sensorkappe v2 fuer die gedruckte Box v1 (Tim 22.12.): der Gestensensor sitzt AUSSEN vor dem
+alten Sensorfenster, Stiftleiste OBEN, Dupont-Stecker stecken im Fenster. Chip unten zwischen den
+Loechern, Platine 10 Grad nach oben geneigt. Kappe wird auf die Vorderwand geklebt, Platine mit
+2x M3x10 von vorn in die Pfosten (oder Kleber)."""
 import math, sys
 from pathlib import Path
 import cadquery as cq
 sys.path.insert(0, str(Path(__file__).parent))
 import gehaeuse_v1 as g
 
-TIEFE = 24.0          # Abstand Platinenvorderseite bis Wand (Mitte): Stiftleiste + Dupont-Stecker
+TIEFE = 12.0      # Platinenvorderseite (an der Stiftreihe) bis Wand; Rest der Stecker steckt im Fenster
+NEIG = 10.0
 WAND = 2.0
-PL_L, PL_B = 20.0, 15.0
-U_LOCH, V_LOCH = g.S_LOCH_U, g.S_LOCH_V
-X0 = -U_LOCH          # Stiftende der Platine (Chip bei x=0, vor dem Fenster)
 LUFT = 0.3
+PL_B = 15.0       # Platinenbreite (x)
+OBEN_RAND, UNTEN_RAND = 2.5, 17.5   # Platine ueber/unter der Stiftreihe (20 lang)
+LOCH_Z, LOCH_X = -14.0, 4.5         # Loecher 16,5 vom Stiftende = 14 unter der Stiftreihe
+X_A = 12.0                           # Kappe +-12 breit: deckt die Fensteraufweitung
+Z_O = 6.0                            # Kappe oben (deckt das Fenster trotz Neigung)
+Z_U = -(UNTEN_RAND + LUFT + WAND)
+Z_PINS = g.S_ZC + (g.BY/2 + TIEFE + g.S_YC) * math.sin(math.radians(NEIG))   # Steckerachse = Fensterachse
 
 
-def lage(w, y_front):
-    return w.rotate((0, 0, 0), (1, 0, 0), -g.S_NEIG).translate((0, y_front, g.S_ZC))
-
-
-OBEN = 6.0            # Kappe nach oben verlaengert: deckt das Fenster an der Wand (Neigung!)
+def lage(w):
+    return w.rotate((0, 0, 0), (1, 0, 0), -NEIG).translate((0, -g.BY/2 - TIEFE, Z_PINS))
 
 
 def _zyl(r, y0, y1, x, z):
@@ -27,33 +30,32 @@ def _zyl(r, y0, y1, x, z):
 
 
 def kappe():
-    yf = -g.BY/2 - TIEFE                    # Platinenvorderseite (Mitte) in Box-Koordinaten
-    x_a, x_b = X0 - LUFT - WAND - 1.0, 13.5            # rechts weiter: deckt die Fensteraufweitung
-    z_u = -(PL_B/2 + LUFT + WAND)
-    z_o = PL_B/2 + LUFT + WAND + OBEN
-    aussen = cq.Workplane().box(x_b - x_a, 60, z_o - z_u, centered=(False, False, False)).translate((x_a, 0, z_u))
-    k = lage(aussen, yf)
+    k = lage(cq.Workplane().box(2*X_A, 60, Z_O - Z_U, centered=(True, False, False)).translate((0, 0, Z_U)))
     k = k.intersect(cq.Workplane().box(200, 200, 200).translate((0, -g.BY/2 - 100, 0)))
-    tasche = cq.Workplane().box(PL_L + 2*LUFT, 1.75, PL_B + 2*LUFT, centered=(False, False, True)).translate((X0 - LUFT, -0.01, 0))
-    hohl = cq.Workplane().box(x_b - x_a - 2*WAND, 80, (z_o - WAND) - (z_u + WAND) - 1, centered=(False, False, False)).translate((x_a + WAND, 1.6, z_u + WAND + 1))
-    k = k.cut(lage(tasche.union(hohl), yf))
-    for sv in (-1, 1):
-        p = _zyl(2.8, 1.74, 10.6, 0, sv*V_LOCH)
-        # Steg zur Seitenwand (unten) bzw. nach oben ins Gehaeuse, damit der Pfosten haelt
-        if sv < 0:
-            st = cq.Workplane().box(2.4, 9, (z_u + WAND + 1.5) * -1 - V_LOCH, centered=(True, False, False)).translate((0, 1.74, z_u + WAND - 0.5))
-        else:
-            st = cq.Workplane().box(2.4, 9, (z_o - WAND + 0.5) - V_LOCH, centered=(True, False, False)).translate((0, 1.74, V_LOCH))
-        p = p.union(st).cut(_zyl(1.3, 1.0, 11.0, 0, sv*V_LOCH))
-        k = k.union(lage(p, yf))
+    tasche = cq.Workplane().box(PL_B + 2*LUFT, 1.75, OBEN_RAND + UNTEN_RAND + 2*LUFT, centered=(True, False, False)) \
+        .translate((0, -0.01, -UNTEN_RAND - LUFT))
+    hohl = cq.Workplane().box(PL_B + 2*LUFT - 2, 80, (Z_O - WAND) - (-UNTEN_RAND - LUFT + 1), centered=(True, False, False)) \
+        .translate((0, 1.74, -UNTEN_RAND - LUFT + 1))
+    k = k.cut(lage(tasche.union(hohl)))
+    for sx in (-1, 1):
+        p = _zyl(2.8, 1.74, 10.6, sx*LOCH_X, LOCH_Z)
+        st = cq.Workplane().box(2.4, 8.86, LOCH_Z - (-UNTEN_RAND - LUFT), centered=(True, False, False)) \
+            .translate((sx*LOCH_X, 1.74, -UNTEN_RAND - LUFT))
+        p = p.union(st).cut(_zyl(1.3, 1.0, 11.0, sx*LOCH_X, LOCH_Z))
+        k = k.union(lage(p))
     return k
 
 
 if __name__ == "__main__":
+    import tempfile, trimesh, numpy as np
     k = kappe()
-    import tempfile, trimesh
     with tempfile.NamedTemporaryFile(suffix=".stl") as f:
         cq.exporters.export(k, f.name, tolerance=0.03, angularTolerance=0.1)
         m = trimesh.load(f.name)
-    print("koerper", len(m.split(only_watertight=False)), "dicht", m.is_watertight, m.extents.round(1))
     m.export("/tmp/kappe_box.stl")
+    # Drucklage: Vorderseite nach unten
+    m.apply_transform(trimesh.transformations.rotation_matrix(math.radians(NEIG), (1, 0, 0)))
+    m.apply_transform(trimesh.transformations.rotation_matrix(math.radians(90), (1, 0, 0)))
+    m.apply_translation(-m.bounds[0])
+    print("koerper", len(m.split(only_watertight=False)), "dicht", m.is_watertight, m.extents.round(1))
+    m.export(str(g.OUT / "sensorkappe.stl"))
