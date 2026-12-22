@@ -38,7 +38,7 @@ const char* WLAN_NAME     = "";
 const char* WLAN_PASSWORT = "";
 // --------------------------------------------------------------------------------
 
-const char* FIRMWARE_VERSION = "1.2";   // bei jeder neuen Version hochzaehlen
+const char* FIRMWARE_VERSION = "1.3";   // bei jeder neuen Version hochzaehlen
 const char* UPDATE_URL = "https://raw.githubusercontent.com/TimDangerPowers/Decken-Uhr/main/firmware/";
 String wlanName, wlanPass, githubToken, updateStatus = "noch nicht gesucht";
 
@@ -67,6 +67,25 @@ WebServer server(80);
 Preferences prefs;
 RevEng_PAJ7620 gesten;
 bool sensorDa = false;
+String i2cInfo = "";
+// sucht den Gestensensor: erst SDA 21 / SCL 22, dann vertauscht (falls die Kabel verdreht sind)
+String i2cScan() {
+  String f = "";
+  for (uint8_t a = 1; a < 127; a++) { Wire.beginTransmission(a); if (Wire.endTransmission() == 0) f += " 0x" + String(a, HEX); }
+  return f.length() ? f : " keine Geraete";
+}
+void sensorSuchen() {
+  const int P[2][2] = {{PIN_SDA, PIN_SCL}, {PIN_SCL, PIN_SDA}};
+  i2cInfo = "";
+  for (int i = 0; i < 2 && !sensorDa; i++) {
+    Wire.end(); Wire.begin(P[i][0], P[i][1]); Wire.setTimeOut(5); delay(20);
+    String f = i2cScan();
+    i2cInfo += String(i ? " | " : "") + "SDA " + P[i][0] + "/SCL " + P[i][1] + ":" + f;
+    if (f.indexOf("0x73") >= 0) sensorDa = gesten.begin();
+    if (sensorDa && i == 1) i2cInfo += " (SDA und SCL sind vertauscht, laeuft trotzdem)";
+  }
+  Serial.println("I2C: " + i2cInfo);
+}
 
 // ---------- Einstellungen ----------
 int  helligkeit = 40;          // 1..100 %
@@ -531,7 +550,7 @@ void webEinrichten() {
   });
   server.on("/aus", [] { klingelnStoppen(); schlummerBis = 0; server.send(200, "text/plain", "ok"); });
   server.on("/geste", [] {
-    String t = !sensorDa ? "nicht gefunden (Kabel pruefen)" : !gestenAn ? "ausgeschaltet"
+    String t = !sensorDa ? "nicht gefunden. I2C-Suche: " + i2cInfo : !gestenAn ? "ausgeschaltet"
              : rohZeit == 0 ? "gefunden, noch keine Geste erkannt"
              : "gefunden, zuletzt: " + String(GESTENNAME(rohGeste)) + " vor " + String((millis() - rohZeit) / 1000) + " s";
     server.send(200, "text/plain", t);
@@ -712,8 +731,7 @@ void setup() {
   textZeigen("Decken-Uhr v0.9", "WLAN ...");
   Serial.println("3 Display bereit");
 
-  Wire.begin(PIN_SDA, PIN_SCL);
-  sensorDa = gesten.begin();
+  sensorSuchen();
   Serial.println(sensorDa ? "Gestensensor OK" : "Kein Gestensensor gefunden");
 
   Serial.printf("4 WLAN verbinden mit '%s' ...\n", wlanName.c_str());
@@ -740,6 +758,8 @@ void setup() {
 
 void loop() {
   server.handleClient();
+  static unsigned long sensorVersuch = 0;              // Sensor nachstecken geht ohne Neustart
+  if (!sensorDa && millis() - sensorVersuch > 30000) { sensorVersuch = millis(); sensorSuchen(); }
   gestenAbfragen();
 
   struct tm t;
