@@ -38,7 +38,7 @@ const char* WLAN_NAME     = "";
 const char* WLAN_PASSWORT = "";
 // --------------------------------------------------------------------------------
 
-const char* FIRMWARE_VERSION = "1.1";   // bei jeder neuen Version hochzaehlen
+const char* FIRMWARE_VERSION = "1.2";   // bei jeder neuen Version hochzaehlen
 const char* UPDATE_URL = "https://raw.githubusercontent.com/TimDangerPowers/Decken-Uhr/main/firmware/";
 String wlanName, wlanPass, githubToken, updateStatus = "noch nicht gesucht";
 
@@ -344,8 +344,9 @@ void klingelnStarten() {
   klingelt = true; klingelStart = millis(); melIdx = 0; melNaechste = 0;
   schlummerBis = 0;
 }
+unsigned long testEnde = 0;            // Wecker-Test endet nach 10 s
 void klingelnStoppen() {
-  klingelt = false; ton(0, 0);
+  klingelt = false; ton(0, 0); testEnde = 0;
 }
 void klingelnSchlummern() {
   klingelt = false; ton(0, 0);
@@ -363,6 +364,7 @@ void weckerAbarbeiten(const struct tm& t) {
   }
   if (schlummerBis && millis() > schlummerBis) klingelnStarten();
   if (!klingelt) return;
+  if (testEnde && millis() > testEnde) { klingelnStoppen(); return; }
   unsigned long dauer = millis() - klingelStart;
   if (dauer > 10UL * 60UL * 1000UL) { klingelnStoppen(); return; }   // nach 10 Min. aufhoeren
   if (millis() >= melNaechste) {
@@ -380,6 +382,31 @@ bool weckerAktiv() { return wecker[0].an || wecker[1].an; }
 // und es zaehlen nur "Winken" oder zweimal dieselbe Wischrichtung innerhalb von 2 Sekunden.
 Gesture letzteGeste = GES_NONE;
 unsigned long letzteGesteZeit = 0;
+Gesture rohGeste = GES_NONE;           // jede erkannte Bewegung, fuer Anzeige + Webseite
+unsigned long rohZeit = 0;
+const char* GESTENNAME(Gesture g) {
+  switch (g) { case GES_WAVE: return "Winken"; case GES_LEFT: return "links"; case GES_RIGHT: return "rechts";
+    case GES_UP: return "hoch"; case GES_DOWN: return "runter"; case GES_FORWARD: return "nach vorn";
+    case GES_BACKWARD: return "zurueck"; case GES_CLOCKWISE: return "Kreis rechts"; case GES_ANTICLOCKWISE: return "Kreis links";
+    default: return "?"; }
+}
+bool gesteSichtbar() { return rohZeit && millis() - rohZeit < 1500; }
+// kleines Zeichen oben links: Pfeil in Wischrichtung, Kreis beim Winken
+void gesteZeichnen() {
+  float cx = 24, cy = 26, s = 11, t = 2.2f;
+  uint16_t c = zeichenFarbe;
+  float dx = 0, dy = 0;
+  switch (rohGeste) {
+    case GES_LEFT: dx = -1; break; case GES_RIGHT: dx = 1; break;
+    case GES_UP: dy = -1; break;   case GES_DOWN: dy = 1; break;
+    default: break;
+  }
+  if (dx == 0 && dy == 0) { maler.scheibe(cx, cy, s, c); maler.scheibe(cx, cy, s - 2 * t, 0x0000); return; }
+  float ex = cx + dx * s, ey = cy + dy * s;
+  ziff::strich(maler, cx - dx * s, cy - dy * s, ex, ey, t, c);
+  ziff::strich(maler, ex, ey, ex - dx * s * 0.6f - dy * s * 0.6f, ey - dy * s * 0.6f - dx * s * 0.6f, t, c);
+  ziff::strich(maler, ex, ey, ex - dx * s * 0.6f + dy * s * 0.6f, ey - dy * s * 0.6f + dx * s * 0.6f, t, c);
+}
 
 void bestaetigteGeste(Gesture g) {
   if (klingelt) {
@@ -407,6 +434,8 @@ void gestenAbfragen() {
   zuletzt = millis();
   Gesture g = gesten.readGesture();
   if (g == GES_NONE) return;
+  rohGeste = g; rohZeit = millis();
+  Serial.printf("Geste: %s\n", GESTENNAME(g));
   if (g == GES_WAVE) { bestaetigteGeste(g); letzteGeste = GES_NONE; return; }
   if (g == GES_FORWARD || g == GES_BACKWARD || g == GES_CLOCKWISE || g == GES_ANTICLOCKWISE) return;
   if (g == letzteGeste && millis() - letzteGesteZeit < 2000) {
@@ -478,7 +507,9 @@ String seite() {
   s += "<label>Aufstehen Sa + So</label>" + zeitFeld("aufWE", aufWE);
   s += F("<p style='color:#777;font-size:13px'>Das Tier schläft bis zur Aufstehzeit, 30 Minuten vorher blinzelt es. "
          "Zur Aufstehzeit wacht es auf und streckt sich. Die Farben oben wechseln mit diesen Zeiten, auch ohne Tier.</p>");
-  s += F("<button>Speichern</button></form><button onclick=\"fetch('/test')\">Wecker 10 Sekunden testen</button>");
+  s += F("<button>Speichern</button></form><button onclick=\"fetch('/test')\">Wecker 10 Sekunden testen</button> <button onclick=\"fetch('/aus')\">Wecker aus</button>"
+         "<h2>Gestensensor</h2><p id=gs style='font-size:14px'>...</p><p style='color:#777;font-size:13px'>Jede erkannte Bewegung zeigt die Uhr 1,5 s lang oben links als Pfeil (Wischen) oder Kreis (Winken).</p>"
+         "<script>setInterval(()=>fetch('/geste').then(r=>r.text()).then(t=>gs.textContent=t),1000)</script>");
   s += "<h2>Software</h2><p style='font-size:14px'>Version " + String(FIRMWARE_VERSION) + " · Update: " + updateStatus + "</p>";
   s += F("<button onclick=\"this.textContent='Suche ... (bei Update startet die Uhr neu)';fetch('/update').then(()=>setTimeout(()=>location.reload(),1500))\">Jetzt nach Update suchen</button>"
          "<p style='color:#777;font-size:13px;margin-top:24px'>Gesten: einmal winken = 10 s heller (schläft das Tier, schnurrt es, dreht sich um und schläft weiter) · "
@@ -498,8 +529,16 @@ void webEinrichten() {
     delay(100);
     updateSuchen();
   });
+  server.on("/aus", [] { klingelnStoppen(); schlummerBis = 0; server.send(200, "text/plain", "ok"); });
+  server.on("/geste", [] {
+    String t = !sensorDa ? "nicht gefunden (Kabel pruefen)" : !gestenAn ? "ausgeschaltet"
+             : rohZeit == 0 ? "gefunden, noch keine Geste erkannt"
+             : "gefunden, zuletzt: " + String(GESTENNAME(rohGeste)) + " vor " + String((millis() - rohZeit) / 1000) + " s";
+    server.send(200, "text/plain", t);
+  });
   server.on("/test", [] {
     klingelnStarten(); klingelStart = millis() - 50000;   // sofort fast volle Lautstaerke
+    testEnde = millis() + 10000;
     server.send(200, "text/plain", "ok");
   });
   server.on("/speichern", [] {
@@ -764,16 +803,19 @@ void loop() {
       tierZeichnen(maler, tierJetzt, kModus, tS, tM, zeichenFarbe, 120, oy, katzenSeite, tR);
       if (analog) analogZeichnen(a, b, weckerAktiv());
       else vierZiffern(a, b, tr, nullVorn, trAn, anzeige == UHR && weckerAktiv());
+      if (gesteSichtbar()) gesteZeichnen();
     });
     static bool ersteMeldung = true;
     if (ersteMeldung) { Serial.printf("6 erstes Bild gezeichnet (%lu ms)\n", millis() - letztesBild); ersteMeldung = false; }
     return;
   }
-  soll = String(anzeige) + "|" + a + "|" + b + "|" + trAn + "|" + phase + "|" + stil + "|" + gr;
+  soll = String(anzeige) + "|" + a + "|" + b + "|" + trAn + "|" + phase + "|" + stil + "|" + gr + "|" + drehung + "|" + spiegeln
+       + "|" + (gesteSichtbar() ? (int)rohGeste : -1);
   if (soll != gezeichnet) {
     bildZeigen([&] {
       if (analog) analogZeichnen(a, b, weckerAktiv());
       else vierZiffern(a, b, tr, nullVorn, trAn, anzeige == UHR && weckerAktiv());
+      if (gesteSichtbar()) gesteZeichnen();
     });
     gezeichnet = soll;
     Serial.println("6 Bild gezeichnet");
