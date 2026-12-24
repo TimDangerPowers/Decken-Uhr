@@ -38,7 +38,7 @@ const char* WLAN_NAME     = "";
 const char* WLAN_PASSWORT = "";
 // --------------------------------------------------------------------------------
 
-const char* FIRMWARE_VERSION = "1.7";   // bei jeder neuen Version hochzaehlen
+const char* FIRMWARE_VERSION = "1.8";   // bei jeder neuen Version hochzaehlen
 const char* UPDATE_URL = "https://raw.githubusercontent.com/TimDangerPowers/Decken-Uhr/main/firmware/";
 String wlanName, wlanPass, githubToken, updateStatus = "noch nicht gesucht";
 
@@ -88,7 +88,9 @@ void sensorSuchen() {
 }
 
 // ---------- Einstellungen ----------
-int  helligkeit = 40;          // 1..100 %
+int  helligkeit = 40;          // 1..100 %, Schlafenszeit und tagsueber
+int  hellBald = 40, hellAuf = 40;   // 30 Min. vor dem Aufstehen / Aufstehzeit
+int  aktPhase = 3;
 int  stil = 0;                 // 0 Segment, 1 Rund, 2 Duenn, 3-5 Analog (klassisch, minimal, Ziffern)
 int  gr   = 1;                 // Groesse 0 klein, 1 mittel, 2 gross
 // Farben je Phase: 0 Schlafenszeit, 1 bald aufstehen (30 Min. vorher), 2 Aufstehzeit (1 Std.), 3 Tag
@@ -310,6 +312,7 @@ void laden() {
   wlanLaden();
   prefs.begin("uhr", true);
   helligkeit = prefs.getInt("hell", 40);
+  hellBald = prefs.getInt("hBald", helligkeit); hellAuf = prefs.getInt("hAuf", helligkeit);
   fHex[3]    = prefs.getString("farbe", fHex[3]);           // alte Einzelfarbe = Tagesfarbe
   for (int i = 0; i < 4; i++) fHex[i] = prefs.getString(("f" + String(i)).c_str(), fHex[i]);
   stil       = prefs.getInt("stil", 0);
@@ -336,7 +339,7 @@ void laden() {
 }
 void speichern() {
   prefs.begin("uhr", false);
-  prefs.putInt("hell", helligkeit);
+  prefs.putInt("hell", helligkeit); prefs.putInt("hBald", hellBald); prefs.putInt("hAuf", hellAuf);
   for (int i = 0; i < 4; i++) prefs.putString(("f" + String(i)).c_str(), fHex[i]);
   prefs.putInt("stil", stil);           prefs.putInt("gr", gr);
   prefs.putBool("gUmkehr", gestenUmkehr); prefs.putInt("wisch", wischAnzahl);
@@ -486,7 +489,11 @@ String seite() {
     ".f input{width:56px;height:36px;vertical-align:middle;margin-right:10px;border:0;background:none}"
     "button{margin-top:22px;width:100%;padding:12px;font-size:16px;background:#222;color:#fff;border:1px solid #444;border-radius:8px}"
     "</style><h1>Decken-Uhr</h1><form action=/speichern><h2>Anzeige</h2>");
-  s += "<label>Helligkeit: <span id=hv>" + String(helligkeit) + "</span> %</label><input type=range name=hell min=1 max=100 value=" +
+  s += "<label>Helligkeit 30 Min. vor dem Aufstehen: <span id=hb>" + String(hellBald) + "</span> %</label><input type=range name=hBald min=1 max=100 value=" +
+       String(hellBald) + " oninput=\"hb.textContent=this.value\">";
+  s += "<label>Helligkeit zur Aufstehzeit: <span id=ha>" + String(hellAuf) + "</span> %</label><input type=range name=hAuf min=1 max=100 value=" +
+       String(hellAuf) + " oninput=\"ha.textContent=this.value\">";
+  s += "<label>Helligkeit nachts und tagsüber: <span id=hv>" + String(helligkeit) + "</span> %</label><input type=range name=hell min=1 max=100 value=" +
        String(helligkeit) + " oninput=\"hv.textContent=this.value;fetch('/hell?v='+this.value)\">";
   s += "<label>Helligkeit nach Winken oder Wischen (10 s): <span id=bv>" + String(boostHell) + "</span> %</label><input type=range name=boost min=1 max=100 value=" +
        String(boostHell) + " oninput=\"bv.textContent=this.value\">";
@@ -571,6 +578,8 @@ void webEinrichten() {
   });
   server.on("/speichern", [] {
     helligkeit = constrain(server.arg("hell").toInt(), 1, 100);
+    if (server.hasArg("hBald")) hellBald = constrain(server.arg("hBald").toInt(), 1, 100);
+    if (server.hasArg("hAuf"))  hellAuf  = constrain(server.arg("hAuf").toInt(), 1, 100);
     boostHell  = constrain(server.arg("boost").toInt(), 1, 100);
     for (int i = 0; i < 4; i++) {
       String h = server.arg("f" + String(i));
@@ -788,7 +797,8 @@ void loop() {
 
   if (anzeige != UHR && millis() > anzeigeBis) anzeige = UHR;
   bool hell = klingelt || millis() < boostBis;
-  blSetzen(hell ? max(helligkeit, boostHell) : helligkeit);
+  int grund = aktPhase == 1 ? hellBald : aktPhase == 2 ? hellAuf : helligkeit;
+  blSetzen(hell ? max(grund, boostHell) : grund);
 
   // Inhalt bestimmen, nur neu zeichnen wenn sich etwas aendert
   String soll; int a, b; char tr = ':'; bool nullVorn = false, trAn = true;
@@ -805,7 +815,7 @@ void loop() {
   KatzenModus m = katzenModusFuer(t, gelb);
   if (m != kModus) { if (m != K_AUFWACHEN) kModusSeit = millis(); kModus = m; }
   int phase = gelb ? 2 : (m == K_SCHLAF ? 0 : (m == K_BALD ? 1 : 3));
-  zeichenFarbe = fPh[phase];
+  zeichenFarbe = fPh[phase]; aktPhase = phase;
   // welches Tier? "jeden Tag ein anderes" wechselt morgens zur Aufstehzeit
   if (tierWahl == TIER_AUS) katzeAn = false;
   else {
