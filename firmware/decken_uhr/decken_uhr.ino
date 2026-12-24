@@ -38,7 +38,7 @@ const char* WLAN_NAME     = "";
 const char* WLAN_PASSWORT = "";
 // --------------------------------------------------------------------------------
 
-const char* FIRMWARE_VERSION = "1.9";   // bei jeder neuen Version hochzaehlen
+const char* FIRMWARE_VERSION = "2.0";   // bei jeder neuen Version hochzaehlen
 const char* UPDATE_URL = "https://raw.githubusercontent.com/TimDangerPowers/Decken-Uhr/main/firmware/";
 String wlanName, wlanPass, githubToken, updateStatus = "noch nicht gesucht";
 
@@ -134,11 +134,11 @@ unsigned long reaktionSeit = 0;      // 0 = keine Reaktion
 void pwmEinrichten() {
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
   // feste Kanaele auf getrennten Timern (0 und 2), sonst teilen sich Licht und Buzzer einen Timer
-  ledcAttachChannel(PIN_BL, 20000, 8, CH_BL);
+  ledcAttachChannel(PIN_BL, 20000, 11, CH_BL);   // 11 Bit = feine Stufen ganz unten
   ledcAttachChannel(PIN_BUZ, 2000, 10, CH_BUZ);
   ledcWrite(PIN_BUZ, 0);
 #else
-  ledcSetup(CH_BL, 20000, 8);   ledcAttachPin(PIN_BL, CH_BL);
+  ledcSetup(CH_BL, 20000, 11);   ledcAttachPin(PIN_BL, CH_BL);
   ledcSetup(CH_BUZ, 2000, 10); ledcAttachPin(PIN_BUZ, CH_BUZ);
   ledcWrite(CH_BUZ, 0);
 #endif
@@ -148,7 +148,8 @@ void blSetzen(int prozent) {
   prozent = constrain(prozent, 0, 100);
   if (prozent == zuletzt) return;
   zuletzt = prozent;
-  int duty = prozent >= 100 ? 256 : map(prozent, 0, 100, 0, 255);   // 256 = dauerhaft an
+  // Kurve statt gerade Linie: unten sehr fein (1 % = 1/2047), oben wie gewohnt hell
+  int duty = prozent >= 100 ? 2048 : prozent <= 0 ? 0 : max(1, (int)lroundf(2047.0f * powf(prozent / 100.0f, 2.2f)));
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
   ledcWrite(PIN_BL, duty);
 #else
