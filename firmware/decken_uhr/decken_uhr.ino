@@ -38,7 +38,7 @@ const char* WLAN_NAME     = "";
 const char* WLAN_PASSWORT = "";
 // --------------------------------------------------------------------------------
 
-const char* FIRMWARE_VERSION = "1.4";   // bei jeder neuen Version hochzaehlen
+const char* FIRMWARE_VERSION = "1.5";   // bei jeder neuen Version hochzaehlen
 const char* UPDATE_URL = "https://raw.githubusercontent.com/TimDangerPowers/Decken-Uhr/main/firmware/";
 String wlanName, wlanPass, githubToken, updateStatus = "noch nicht gesucht";
 
@@ -553,8 +553,6 @@ void webEinrichten() {
     String t = !sensorDa ? "nicht gefunden. I2C-Suche: " + i2cInfo : !gestenAn ? "ausgeschaltet"
              : rohZeit == 0 ? "gefunden, noch keine Geste erkannt"
              : "gefunden, zuletzt: " + String(GESTENNAME(rohGeste)) + " vor " + String((millis() - rohZeit) / 1000) + " s";
-    if (sensorDa) t += " · sieht gerade: " + String(gesten.isObjectInView() ? "etwas" : "nichts")
-                     + " (Helligkeit " + String(gesten.getObjectBrightness()) + ", Groesse " + String(gesten.getObjectSize()) + ")";
     server.send(200, "text/plain", t);
   });
   server.on("/test", [] {
