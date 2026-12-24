@@ -38,7 +38,7 @@ const char* WLAN_NAME     = "";
 const char* WLAN_PASSWORT = "";
 // --------------------------------------------------------------------------------
 
-const char* FIRMWARE_VERSION = "1.5";   // bei jeder neuen Version hochzaehlen
+const char* FIRMWARE_VERSION = "1.6";   // bei jeder neuen Version hochzaehlen
 const char* UPDATE_URL = "https://raw.githubusercontent.com/TimDangerPowers/Decken-Uhr/main/firmware/";
 String wlanName, wlanPass, githubToken, updateStatus = "noch nicht gesucht";
 
@@ -95,6 +95,8 @@ int  gr   = 1;                 // Groesse 0 klein, 1 mittel, 2 gross
 String fHex[4] = { "#c02010", "#ff8c00", "#40ff60", "#ffffff" };
 uint16_t fPh[4];
 bool gestenAn = true;
+bool gestenUmkehr = false;     // links/rechts tauschen (Uhr steht hinter einem)
+int  wischAnzahl = 2;          // 1x oder 2x wischen, damit etwas passiert
 bool spiegeln   = true;
 int  drehung    = 0;            // 0..3 = 0/90/180/270 Grad im Uhrzeigersinn
 int  boostHell  = 100;         // Helligkeit nach Winken
@@ -313,6 +315,8 @@ void laden() {
   stil       = prefs.getInt("stil", 0);
   gr         = prefs.getInt("gr", 1);
   gestenAn   = prefs.getBool("gesten", true);
+  gestenUmkehr = prefs.getBool("gUmkehr", false);
+  wischAnzahl  = prefs.getInt("wisch", 2);
   spiegeln   = prefs.getBool("spiegeln", true);
   drehung    = prefs.getInt("drehung", prefs.getBool("drehen", false) ? 2 : 0);
   boostHell  = prefs.getInt("boost", 100);
@@ -335,6 +339,7 @@ void speichern() {
   prefs.putInt("hell", helligkeit);
   for (int i = 0; i < 4; i++) prefs.putString(("f" + String(i)).c_str(), fHex[i]);
   prefs.putInt("stil", stil);           prefs.putInt("gr", gr);
+  prefs.putBool("gUmkehr", gestenUmkehr); prefs.putInt("wisch", wischAnzahl);
   prefs.putBool("gesten", gestenAn);    prefs.putBool("spiegeln", spiegeln);
   prefs.putInt("drehung", drehung);      prefs.putInt("boost", boostHell);
   prefs.putInt("laut", weckerLautMax);
@@ -453,11 +458,12 @@ void gestenAbfragen() {
   zuletzt = millis();
   Gesture g = gesten.readGesture();
   if (g == GES_NONE) return;
+  if (gestenUmkehr) { if (g == GES_LEFT) g = GES_RIGHT; else if (g == GES_RIGHT) g = GES_LEFT; }
   rohGeste = g; rohZeit = millis();
   Serial.printf("Geste: %s\n", GESTENNAME(g));
   if (g == GES_WAVE) { bestaetigteGeste(g); letzteGeste = GES_NONE; return; }
   if (g == GES_FORWARD || g == GES_BACKWARD || g == GES_CLOCKWISE || g == GES_ANTICLOCKWISE) return;
-  if (g == letzteGeste && millis() - letzteGesteZeit < 2000) {
+  if (wischAnzahl == 1 || (g == letzteGeste && millis() - letzteGesteZeit < 2000)) {
     bestaetigteGeste(g); letzteGeste = GES_NONE;
   } else {
     letzteGeste = g; letzteGesteZeit = millis();
@@ -497,6 +503,8 @@ String seite() {
   static const char* const DREH[] = {"nicht drehen", "90° drehen", "180° drehen", "270° drehen"};
   s += "<label>Drehung</label>" + auswahl("drehung", drehung, DREH, 4);
   s += String("<label><input type=checkbox name=gesten") + (gestenAn ? " checked" : "") + "> Gestensensor an</label>";
+  s += String("<label><input type=checkbox name=gUmkehr") + (gestenUmkehr ? " checked" : "") + "> Richtung links/rechts umdrehen (Uhr steht hinter mir)</label>";
+  s += String("<label>Wischen bis etwas passiert</label><select name=wisch><option value=1") + (wischAnzahl == 1 ? " selected" : "") + ">1× wischen</option><option value=2" + (wischAnzahl == 2 ? " selected" : "") + ">2× wischen</option></select>";
   static const char* const PHASE[] = {"Schlafenszeit", "30 Minuten vor dem Aufstehen", "Aufstehzeit (1 Stunde)", "Tagsüber"};
   s += "<h2>Farben</h2>";
   for (int i = 0; i < 4; i++)
@@ -532,7 +540,7 @@ String seite() {
   s += "<h2>Software</h2><p style='font-size:14px'>Version " + String(FIRMWARE_VERSION) + " · Update: " + updateStatus + "</p>";
   s += F("<button onclick=\"this.textContent='Suche ... (bei Update startet die Uhr neu)';fetch('/update').then(()=>setTimeout(()=>location.reload(),1500))\">Jetzt nach Update suchen</button>"
          "<p style='color:#777;font-size:13px;margin-top:24px'>Gesten: einmal winken = 10 s heller (schläft das Tier, schnurrt es, dreht sich um und schläft weiter) · "
-         "2× links/rechts wischen = Datum · 2× hoch/runter wischen = nächste Weckzeit. "
+         "links/rechts wischen = Datum · hoch/runter wischen = nächste Weckzeit (1× oder 2×, siehe Einstellung). "
          "Wecker klingelt: winken = 9 Min. schlummern, 2× wischen = aus.</p></html>");
   return s;
 }
@@ -570,6 +578,8 @@ void webEinrichten() {
     stil = constrain(server.arg("stil").toInt(), 0, 5);
     gr   = constrain(server.arg("gr").toInt(), 0, 2);
     gestenAn = server.hasArg("gesten");
+    gestenUmkehr = server.hasArg("gUmkehr");
+    wischAnzahl = server.arg("wisch").toInt() == 1 ? 1 : 2;
     spiegeln = server.hasArg("spiegeln");
     drehung  = constrain(server.arg("drehung").toInt(), 0, 3);
     weckerLautMax = constrain(server.arg("laut").toInt(), 10, 100);
