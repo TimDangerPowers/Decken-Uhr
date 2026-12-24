@@ -38,7 +38,7 @@ const char* WLAN_NAME     = "";
 const char* WLAN_PASSWORT = "";
 // --------------------------------------------------------------------------------
 
-const char* FIRMWARE_VERSION = "1.8";   // bei jeder neuen Version hochzaehlen
+const char* FIRMWARE_VERSION = "1.9";   // bei jeder neuen Version hochzaehlen
 const char* UPDATE_URL = "https://raw.githubusercontent.com/TimDangerPowers/Decken-Uhr/main/firmware/";
 String wlanName, wlanPass, githubToken, updateStatus = "noch nicht gesucht";
 
@@ -448,7 +448,7 @@ void bestaetigteGeste(Gesture g) {
           (reaktionSeit == 0 || millis() - reaktionSeit > 4500)) reaktionSeit = millis();   // schnurren + umdrehen
       break;
     case GES_LEFT: case GES_RIGHT:
-      anzeige = DATUM; anzeigeBis = millis() + 5000; break;
+      break;                                          // nur heller, kein Datum mehr
     case GES_UP: case GES_DOWN:
       anzeige = WECKZEIT; anzeigeBis = millis() + 5000; break;
     default: break;
@@ -548,7 +548,7 @@ String seite() {
   s += "<h2>Software</h2><p style='font-size:14px'>Version " + String(FIRMWARE_VERSION) + " · Update: " + updateStatus + "</p>";
   s += F("<button onclick=\"this.textContent='Suche ... (bei Update startet die Uhr neu)';fetch('/update').then(()=>setTimeout(()=>location.reload(),1500))\">Jetzt nach Update suchen</button>"
          "<p style='color:#777;font-size:13px;margin-top:24px'>Gesten: einmal winken = 10 s heller (schläft das Tier, schnurrt es, dreht sich um und schläft weiter) · "
-         "links/rechts wischen = Datum · hoch/runter wischen = nächste Weckzeit (1× oder 2×, siehe Einstellung). "
+         "jede Bewegung = 10 s heller · hoch/runter wischen = nächste Weckzeit (1× oder 2×, siehe Einstellung). "
          "Wecker klingelt: winken = 9 Min. schlummern, 2× wischen = aus.</p></html>");
   return s;
 }
