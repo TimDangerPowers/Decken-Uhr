@@ -38,7 +38,7 @@ const char* WLAN_NAME     = "";
 const char* WLAN_PASSWORT = "";
 // --------------------------------------------------------------------------------
 
-const char* FIRMWARE_VERSION = "1.6";   // bei jeder neuen Version hochzaehlen
+const char* FIRMWARE_VERSION = "1.7";   // bei jeder neuen Version hochzaehlen
 const char* UPDATE_URL = "https://raw.githubusercontent.com/TimDangerPowers/Decken-Uhr/main/firmware/";
 String wlanName, wlanPass, githubToken, updateStatus = "noch nicht gesucht";
 
@@ -445,9 +445,9 @@ void bestaetigteGeste(Gesture g) {
           (reaktionSeit == 0 || millis() - reaktionSeit > 4500)) reaktionSeit = millis();   // schnurren + umdrehen
       break;
     case GES_LEFT: case GES_RIGHT:
-      anzeige = DATUM; anzeigeBis = millis() + 5000; boostBis = anzeigeBis; break;
+      anzeige = DATUM; anzeigeBis = millis() + 5000; break;
     case GES_UP: case GES_DOWN:
-      anzeige = WECKZEIT; anzeigeBis = millis() + 5000; boostBis = anzeigeBis; break;
+      anzeige = WECKZEIT; anzeigeBis = millis() + 5000; break;
     default: break;
   }
 }
@@ -460,6 +460,7 @@ void gestenAbfragen() {
   if (g == GES_NONE) return;
   if (gestenUmkehr) { if (g == GES_LEFT) g = GES_RIGHT; else if (g == GES_RIGHT) g = GES_LEFT; }
   rohGeste = g; rohZeit = millis();
+  if (!klingelt) boostBis = millis() + 10000;                     // jede erkannte Bewegung: 10 s heller
   Serial.printf("Geste: %s\n", GESTENNAME(g));
   if (g == GES_WAVE) { bestaetigteGeste(g); letzteGeste = GES_NONE; return; }
   if (g == GES_FORWARD || g == GES_BACKWARD || g == GES_CLOCKWISE || g == GES_ANTICLOCKWISE) return;
@@ -487,7 +488,7 @@ String seite() {
     "</style><h1>Decken-Uhr</h1><form action=/speichern><h2>Anzeige</h2>");
   s += "<label>Helligkeit: <span id=hv>" + String(helligkeit) + "</span> %</label><input type=range name=hell min=1 max=100 value=" +
        String(helligkeit) + " oninput=\"hv.textContent=this.value;fetch('/hell?v='+this.value)\">";
-  s += "<label>Helligkeit nach Winken: <span id=bv>" + String(boostHell) + "</span> %</label><input type=range name=boost min=1 max=100 value=" +
+  s += "<label>Helligkeit nach Winken oder Wischen (10 s): <span id=bv>" + String(boostHell) + "</span> %</label><input type=range name=boost min=1 max=100 value=" +
        String(boostHell) + " oninput=\"bv.textContent=this.value\">";
   auto auswahl = [](const char* name, int wert, const char* const* texte, int n) {
     String o = String("<select name=") + name + ">";
