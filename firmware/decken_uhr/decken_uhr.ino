@@ -38,7 +38,7 @@ const char* WLAN_NAME     = "";
 const char* WLAN_PASSWORT = "";
 // --------------------------------------------------------------------------------
 
-const char* FIRMWARE_VERSION = "2.0";   // bei jeder neuen Version hochzaehlen
+const char* FIRMWARE_VERSION = "2.1";   // bei jeder neuen Version hochzaehlen
 const char* UPDATE_URL = "https://raw.githubusercontent.com/TimDangerPowers/Decken-Uhr/main/firmware/";
 String wlanName, wlanPass, githubToken, updateStatus = "noch nicht gesucht";
 
@@ -88,7 +88,8 @@ void sensorSuchen() {
 }
 
 // ---------- Einstellungen ----------
-int  helligkeit = 40;          // 1..100 %, Schlafenszeit und tagsueber
+int  helligkeit = 40;          // 1..100 %, Schlafenszeit (nachts)
+int  hellTag = 40;             // tagsueber
 int  hellBald = 40, hellAuf = 40;   // 30 Min. vor dem Aufstehen / Aufstehzeit
 int  aktPhase = 3;
 int  stil = 0;                 // 0 Segment, 1 Rund, 2 Duenn, 3-5 Analog (klassisch, minimal, Ziffern)
@@ -313,6 +314,7 @@ void laden() {
   wlanLaden();
   prefs.begin("uhr", true);
   helligkeit = prefs.getInt("hell", 40);
+  hellTag = prefs.getInt("hTag", helligkeit);
   hellBald = prefs.getInt("hBald", helligkeit); hellAuf = prefs.getInt("hAuf", helligkeit);
   fHex[3]    = prefs.getString("farbe", fHex[3]);           // alte Einzelfarbe = Tagesfarbe
   for (int i = 0; i < 4; i++) fHex[i] = prefs.getString(("f" + String(i)).c_str(), fHex[i]);
@@ -340,7 +342,7 @@ void laden() {
 }
 void speichern() {
   prefs.begin("uhr", false);
-  prefs.putInt("hell", helligkeit); prefs.putInt("hBald", hellBald); prefs.putInt("hAuf", hellAuf);
+  prefs.putInt("hell", helligkeit); prefs.putInt("hBald", hellBald); prefs.putInt("hAuf", hellAuf); prefs.putInt("hTag", hellTag);
   for (int i = 0; i < 4; i++) prefs.putString(("f" + String(i)).c_str(), fHex[i]);
   prefs.putInt("stil", stil);           prefs.putInt("gr", gr);
   prefs.putBool("gUmkehr", gestenUmkehr); prefs.putInt("wisch", wischAnzahl);
@@ -490,12 +492,14 @@ String seite() {
     ".f input{width:56px;height:36px;vertical-align:middle;margin-right:10px;border:0;background:none}"
     "button{margin-top:22px;width:100%;padding:12px;font-size:16px;background:#222;color:#fff;border:1px solid #444;border-radius:8px}"
     "</style><h1>Decken-Uhr</h1><form action=/speichern><h2>Anzeige</h2>");
+  s += "<label>Helligkeit nachts (Schlafenszeit): <span id=hv>" + String(helligkeit) + "</span> %</label><input type=range name=hell min=1 max=100 value=" +
+       String(helligkeit) + " oninput=\"hv.textContent=this.value;fetch('/hell?v='+this.value)\">";
   s += "<label>Helligkeit 30 Min. vor dem Aufstehen: <span id=hb>" + String(hellBald) + "</span> %</label><input type=range name=hBald min=1 max=100 value=" +
        String(hellBald) + " oninput=\"hb.textContent=this.value\">";
   s += "<label>Helligkeit zur Aufstehzeit: <span id=ha>" + String(hellAuf) + "</span> %</label><input type=range name=hAuf min=1 max=100 value=" +
        String(hellAuf) + " oninput=\"ha.textContent=this.value\">";
-  s += "<label>Helligkeit nachts und tagsüber: <span id=hv>" + String(helligkeit) + "</span> %</label><input type=range name=hell min=1 max=100 value=" +
-       String(helligkeit) + " oninput=\"hv.textContent=this.value;fetch('/hell?v='+this.value)\">";
+  s += "<label>Helligkeit tagsüber: <span id=ht>" + String(hellTag) + "</span> %</label><input type=range name=hTag min=1 max=100 value=" +
+       String(hellTag) + " oninput=\"ht.textContent=this.value\">";
   s += "<label>Helligkeit nach Winken oder Wischen (10 s): <span id=bv>" + String(boostHell) + "</span> %</label><input type=range name=boost min=1 max=100 value=" +
        String(boostHell) + " oninput=\"bv.textContent=this.value\">";
   auto auswahl = [](const char* name, int wert, const char* const* texte, int n) {
@@ -579,6 +583,7 @@ void webEinrichten() {
   });
   server.on("/speichern", [] {
     helligkeit = constrain(server.arg("hell").toInt(), 1, 100);
+    if (server.hasArg("hTag"))  hellTag  = constrain(server.arg("hTag").toInt(), 1, 100);
     if (server.hasArg("hBald")) hellBald = constrain(server.arg("hBald").toInt(), 1, 100);
     if (server.hasArg("hAuf"))  hellAuf  = constrain(server.arg("hAuf").toInt(), 1, 100);
     boostHell  = constrain(server.arg("boost").toInt(), 1, 100);
@@ -760,6 +765,7 @@ void setup() {
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);                          // kein WLAN-Stromsparen: vermeidet Strompulse, die das Licht flackern lassen
   WiFi.setHostname("decken-uhr");
+  WiFi.setAutoReconnect(true);
   WiFi.begin(wlanName.c_str(), wlanPass.c_str());
   unsigned long t0 = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < 20000) delay(250);
@@ -767,18 +773,38 @@ void setup() {
     Serial.print("IP: "); Serial.println(WiFi.localIP());
     textZeigen("IP:", WiFi.localIP().toString().c_str());
     MDNS.begin("decken-uhr");
-    webEinrichten();
     delay(3000);
   } else {
     textZeigen("Kein WLAN", "Name/Passwort?");
     delay(5000);
   }
+  webEinrichten();                               // Webseite immer starten, auch wenn das WLAN erst spaeter kommt
   zeitHolen();
   updateSuchen();
 }
 
+// WLAN weg? alle 30 s neu verbinden; die Uhr laeuft dabei weiter. Neustart nur, wenn nach 10 Min. auch keine Uhrzeit da ist
+void wlanPruefen() {
+  static unsigned long wegSeit = 0, versuch = 0;
+  static bool warWeg = false;
+  if (wlanName.length() == 0) return;
+  if (WiFi.status() == WL_CONNECTED) {
+    if (warWeg) { Serial.println("WLAN wieder da"); MDNS.end(); MDNS.begin("decken-uhr"); warWeg = false; }
+    wegSeit = 0; return;
+  }
+  if (!wegSeit) { wegSeit = millis(); versuch = millis(); warWeg = true; Serial.println("WLAN weg"); }
+  if (millis() - versuch > 30000) {
+    versuch = millis();
+    Serial.println("WLAN: neuer Verbindungsversuch");
+    WiFi.disconnect();
+    WiFi.begin(wlanName.c_str(), wlanPass.c_str());
+  }
+  if (millis() - wegSeit > 600000UL && !klingelt && !zeitDa()) {   // nur wenn auch keine Uhrzeit da ist Serial.println("WLAN: Neustart"); delay(100); ESP.restart(); }
+}
+
 void loop() {
   server.handleClient();
+  wlanPruefen();
   static unsigned long sensorVersuch = 0;              // Sensor nachstecken geht ohne Neustart
   if (!sensorDa && millis() - sensorVersuch > 30000) { sensorVersuch = millis(); sensorSuchen(); }
   gestenAbfragen();
@@ -798,7 +824,7 @@ void loop() {
 
   if (anzeige != UHR && millis() > anzeigeBis) anzeige = UHR;
   bool hell = klingelt || millis() < boostBis;
-  int grund = aktPhase == 1 ? hellBald : aktPhase == 2 ? hellAuf : helligkeit;
+  int grund = aktPhase == 1 ? hellBald : aktPhase == 2 ? hellAuf : aktPhase == 3 ? hellTag : helligkeit;
   blSetzen(hell ? max(grund, boostHell) : grund);
 
   // Inhalt bestimmen, nur neu zeichnen wenn sich etwas aendert
