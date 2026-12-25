@@ -799,7 +799,7 @@ void wlanPruefen() {
     WiFi.disconnect();
     WiFi.begin(wlanName.c_str(), wlanPass.c_str());
   }
-  if (millis() - wegSeit > 600000UL && !klingelt && !zeitDa()) {   // nur wenn auch keine Uhrzeit da ist Serial.println("WLAN: Neustart"); delay(100); ESP.restart(); }
+  if (millis() - wegSeit > 600000UL && !klingelt && !zeitDa()) { Serial.println("WLAN: Neustart"); delay(100); ESP.restart(); }
 }
 
 void loop() {
